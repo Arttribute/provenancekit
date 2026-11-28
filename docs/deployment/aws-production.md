@@ -64,3 +64,27 @@ Set the `Production` GitHub environment variables from the bootstrap outputs:
 The former Supabase project and GCP Cloud Run service were already unavailable,
 so there was no reachable production dataset to copy. The Pinata and Supabase
 adapters remain supported plugins, while the production defaults are AWS-native.
+
+## On-demand build network access
+
+The production API uses public subnets with its existing security group. Only
+CodeBuild needs the private build subnets' NAT gateway. When
+`EnableBuildNatGateway=false` on the bootstrap stack, an operator can run a
+deployment with the existing CodeBuild project via an authenticated AWS CLI:
+
+```sh
+python3 infra/aws/deploy-on-demand.py --source-version "$SOURCE_VERSION"
+```
+
+Use the S3 VersionId from the uploaded source ZIP. Run deployments one at a
+time. The command enables the build gateway, waits for CloudFormation, starts
+and watches the build, and switches the gateway off after the build ends.
+`--check` verifies registry and database connectivity without building or
+deploying the API. The production API and database stay available during either
+operation.
+
+For a direct CodeBuild invocation or GitHub workflow run, enable the parameter
+and wait for the stack update before starting the build. If a build's status
+cannot be verified after an interrupted command, check it in CodeBuild before
+returning the parameter to `false`. Leave the parameter on if routine delivery
+requires continuous build access.
