@@ -15,6 +15,24 @@ Parameters:
     Type: String
     Default: Production
 
+  EnableBuildNatGateway:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Enable internet egress for the private build subnets.
+
+  EnableSecondNatGateway:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Dedicated second-AZ egress for the build subnets.
+
+Conditions:
+  UseBuildNatGateway: !Equals [!Ref EnableBuildNatGateway, "true"]
+  UseSecondNatGateway: !And
+    - !Condition UseBuildNatGateway
+    - !Equals [!Ref EnableSecondNatGateway, "true"]
+
 Resources:
   ApiRepository:
     Type: AWS::ECR::Repository
@@ -154,16 +172,19 @@ Resources:
     Properties:
       Domain: vpc
   NatEipB:
+    Condition: UseSecondNatGateway
     Type: AWS::EC2::EIP
     DependsOn: InternetGatewayAttachment
     Properties:
       Domain: vpc
   NatGatewayA:
+    Condition: UseBuildNatGateway
     Type: AWS::EC2::NatGateway
     Properties:
       AllocationId: !GetAtt NatEipA.AllocationId
       SubnetId: !Ref PublicSubnetA
   NatGatewayB:
+    Condition: UseSecondNatGateway
     Type: AWS::EC2::NatGateway
     Properties:
       AllocationId: !GetAtt NatEipB.AllocationId
@@ -177,17 +198,19 @@ Resources:
     Properties:
       VpcId: !Ref Vpc
   PrivateAppDefaultRouteA:
+    Condition: UseBuildNatGateway
     Type: AWS::EC2::Route
     Properties:
       RouteTableId: !Ref PrivateAppRouteTableA
       DestinationCidrBlock: 0.0.0.0/0
       NatGatewayId: !Ref NatGatewayA
   PrivateAppDefaultRouteB:
+    Condition: UseBuildNatGateway
     Type: AWS::EC2::Route
     Properties:
       RouteTableId: !Ref PrivateAppRouteTableB
       DestinationCidrBlock: 0.0.0.0/0
-      NatGatewayId: !Ref NatGatewayB
+      NatGatewayId: !If [UseSecondNatGateway, !Ref NatGatewayB, !Ref NatGatewayA]
   PrivateAppSubnetARouteAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:

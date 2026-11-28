@@ -49,8 +49,8 @@ Resources:
       ExecutionRoleArn: !Ref ExecutionRoleArn
       TaskRoleArn: !Ref TaskRoleArn
       InfrastructureRoleArn: !Ref InfrastructureRoleArn
-      Cpu: "2048"
-      Memory: "4096"
+      Cpu: "256"
+      Memory: "1024"
       HealthCheckPath: /health
       NetworkConfiguration:
         Subnets: !Ref AppSubnets
